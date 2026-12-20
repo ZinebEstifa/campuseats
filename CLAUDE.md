@@ -37,6 +37,10 @@ Food-ordering app for a university campus. Four services behind an API gateway.
 - Money is stored as an integer number of centimes, never as a float.
 - Secrets only via environment variables; never commit .env.
 
+- Logs: one line per event, format `service=<name> event=<snake_case> key=value`.
+  Never log passwords, tokens or full request bodies.
+- Python names: snake_case for functions and variables, PascalCase for classes,
+  and Pydantic schemas end with `In` (input) or `Out` (output), e.g. OrderIn.
 ## Commands
 - make install   — install dev dependencies
 - make test      — run every service's tests

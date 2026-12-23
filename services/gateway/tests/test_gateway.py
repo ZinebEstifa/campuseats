@@ -68,3 +68,21 @@ def test_unreachable_service_is_503(client):
     response = client.get("/api/orders/down", headers=auth(make_token()))
     assert response.status_code == 503
     assert response.json()["error"]["code"] == "SERVICE_UNAVAILABLE"
+
+
+def test_restaurant_list_is_forwarded_without_redirect(client, calls):
+    response = client.get("/api/restaurants", follow_redirects=False)
+    assert response.status_code == 200
+    assert str(calls[0].url) == "http://catalog:8002/restaurants"
+
+
+def test_orders_without_trailing_slash_need_a_token(client, calls):
+    response = client.get("/api/orders", follow_redirects=False)
+    assert response.status_code == 401
+    assert calls == []
+
+
+def test_query_string_cannot_make_a_private_route_public(client, calls):
+    response = client.get("/api/orders?rest=health", follow_redirects=False)
+    assert response.status_code == 401
+    assert calls == []

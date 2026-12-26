@@ -2,7 +2,8 @@
 
 import httpx
 from fastapi import APIRouter, Depends, Header
-from sqlalchemy.orm import Session
+from sqlalchemy import select
+from sqlalchemy.orm import Session, selectinload
 
 from app.catalog_client import fetch_menu, get_catalog_transport
 from app.db import get_db
@@ -65,4 +66,53 @@ def create_order(
     )
     db.add(order)
     db.commit()
+    return order
+
+
+@router.get(
+    "",
+    response_model=list[OrderOut],
+    summary="List my orders",
+    description=(
+        "Returns the logged-in user's orders, newest first. "
+        "A user with no orders gets an empty list. "
+        "Errors: 401 UNAUTHORIZED."
+    ),
+)
+def list_orders(
+    user_id: str = Depends(require_user_id),
+    db: Session = Depends(get_db),
+):
+    query = (
+        select(Order)
+        .where(Order.user_id == user_id)
+        .options(selectinload(Order.items))
+        .order_by(Order.id.desc())
+    )
+    return db.scalars(query).all()
+
+
+@router.get(
+    "/{order_id}",
+    response_model=OrderOut,
+    summary="Get one of my orders",
+    description=(
+        "Returns one order of the logged-in user. "
+        "Errors: 401 UNAUTHORIZED, 404 ORDER_NOT_FOUND (unknown id or another "
+        "user's order), 422 VALIDATION_ERROR (id is not a number)."
+    ),
+)
+def get_order(
+    order_id: int,
+    user_id: str = Depends(require_user_id),
+    db: Session = Depends(get_db),
+):
+    query = (
+        select(Order)
+        .where(Order.id == order_id, Order.user_id == user_id)
+        .options(selectinload(Order.items))
+    )
+    order = db.scalar(query)
+    if order is None:
+        raise ApiError(404, "ORDER_NOT_FOUND", f"Order {order_id} does not exist.")
     return order

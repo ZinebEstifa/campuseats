@@ -3,6 +3,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+MAX_LOCATION_LENGTH = 100  # field names come from the client
+
 
 class ApiError(Exception):
     """Raise this to return {"error": {"code", "message"}} with a status code."""
@@ -25,7 +27,7 @@ def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(RequestValidationError)
     async def _validation_error(_: Request, exc: RequestValidationError):
         first = exc.errors()[0] if exc.errors() else {}
-        where = ".".join(str(p) for p in first.get("loc", []))
+        where = ".".join(str(p) for p in first.get("loc", []))[:MAX_LOCATION_LENGTH]
         message = f"{where}: {first.get('msg', 'invalid request')}"
         return JSONResponse(error_body("VALIDATION_ERROR", message), status_code=422)
 

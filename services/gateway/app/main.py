@@ -14,6 +14,7 @@ SERVICE_URLS = {
     "users": os.environ.get("USER_URL", "http://user:8001"),
     "restaurants": os.environ.get("CATALOG_URL", "http://catalog:8002"),
     "orders": os.environ.get("ORDER_URL", "http://order:8003"),
+    "notifications": os.environ.get("NOTIFICATION_URL", "http://notification:8004"),
 }
 
 # Requests that do not need a token: (method, noun, path after the noun).

@@ -17,6 +17,7 @@ services:
       USER_URL: http://user:8001
       CATALOG_URL: http://catalog:8002
       ORDER_URL: http://order:8003
+      NOTIFICATION_URL: http://notification:8004
     depends_on:
       - user
 
@@ -90,6 +91,28 @@ services:
       timeout: 3s
       retries: 20
 
+  notification:
+    build: ./services/notification
+    environment:
+      DATABASE_URL: postgresql+psycopg://campuseats:campuseats@notification-db:5432/notification_db
+    depends_on:
+      notification-db:
+        condition: service_healthy
+
+  notification-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: campuseats
+      POSTGRES_PASSWORD: campuseats
+      POSTGRES_DB: notification_db
+    volumes:
+      - notification-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U campuseats -d notification_db"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
   rabbitmq:
     image: rabbitmq:3-management-alpine
     ports:
@@ -100,3 +123,4 @@ volumes:
   user-db-data:
   catalog-db-data:
   order-db-data:
+  notification-db-data:

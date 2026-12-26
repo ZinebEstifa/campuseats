@@ -1,7 +1,7 @@
 """HTTP routes for the order service."""
 
 import httpx
-from fastapi import APIRouter, Depends, Header
+from fastapi import APIRouter, Depends, Header, Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
@@ -10,6 +10,9 @@ from app.db import get_db
 from app.errors import ApiError
 from app.models import Order, OrderItem
 from app.schemas import OrderIn, OrderOut
+
+MAX_ORDER_ID = 2_147_483_647  # largest value of the Postgres INTEGER column
+MAX_LISTED_ORDERS = 100
 
 router = APIRouter(prefix="/orders")
 
@@ -27,9 +30,10 @@ def require_user_id(x_user_id: str | None = Header(default=None)) -> str:
     summary="Create an order",
     description=(
         "Creates an order for the logged-in user, using catalog's prices. "
+        "An order has at most 50 lines and its total must be above 0. "
         "Errors: 401 UNAUTHORIZED, 422 VALIDATION_ERROR, "
         "404 RESTAURANT_NOT_FOUND or MENU_ITEM_NOT_FOUND, "
-        "409 ITEM_UNAVAILABLE, 503 CATALOG_UNAVAILABLE."
+        "409 ITEM_UNAVAILABLE or ORDER_TOTAL_ZERO, 503 CATALOG_UNAVAILABLE."
     ),
 )
 def create_order(
@@ -57,11 +61,15 @@ def create_order(
             )
         )
 
+    total_centimes = sum(i.unit_price_centimes * i.quantity for i in items)
+    if total_centimes == 0:
+        raise ApiError(409, "ORDER_TOTAL_ZERO", "The order total must be above 0.")
+
     order = Order(
         user_id=user_id,
         restaurant_id=order_in.restaurant_id,
         status="CREATED",
-        total_centimes=sum(i.unit_price_centimes * i.quantity for i in items),
+        total_centimes=total_centimes,
         items=items,
     )
     db.add(order)
@@ -74,7 +82,7 @@ def create_order(
     response_model=list[OrderOut],
     summary="List my orders",
     description=(
-        "Returns the logged-in user's orders, newest first. "
+        "Returns the logged-in user's 100 most recent orders, newest first. "
         "A user with no orders gets an empty list. "
         "Errors: 401 UNAUTHORIZED."
     ),
@@ -88,6 +96,7 @@ def list_orders(
         .where(Order.user_id == user_id)
         .options(selectinload(Order.items))
         .order_by(Order.id.desc())
+        .limit(MAX_LISTED_ORDERS)
     )
     return db.scalars(query).all()
 
@@ -99,11 +108,11 @@ def list_orders(
     description=(
         "Returns one order of the logged-in user. "
         "Errors: 401 UNAUTHORIZED, 404 ORDER_NOT_FOUND (unknown id or another "
-        "user's order), 422 VALIDATION_ERROR (id is not a number)."
+        "user's order), 422 VALIDATION_ERROR (id is not a number or out of range)."
     ),
 )
 def get_order(
-    order_id: int,
+    order_id: int = Path(ge=1, le=MAX_ORDER_ID),
     user_id: str = Depends(require_user_id),
     db: Session = Depends(get_db),
 ):

@@ -1,5 +1,7 @@
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+MAX_ORDER_LINES = 50
+
 
 class OrderItemIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -12,7 +14,7 @@ class OrderIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     restaurant_id: int
-    items: list[OrderItemIn] = Field(min_length=1)
+    items: list[OrderItemIn] = Field(min_length=1, max_length=MAX_ORDER_LINES)
 
     @field_validator("items")
     @classmethod
